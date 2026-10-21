@@ -109,3 +109,7 @@ code {
   padding: 4px 8px;
   background: var(--code-bg);
 }
+
+.board { display: block; margin: 0 auto; width: min(90vw, 700px); }
+.board text { font-family: 'Times New Roman', Times, serif; fill: #222; }
+.board text.hot { fill: #c62828; }

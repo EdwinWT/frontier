@@ -1,3 +1,13 @@
+import { useState } from 'react'
+import Board from '../components/Board'
+import { createBoard } from '../game/board'
+
 export default function Game() {
-  return <p>Board goes here</p>
+  const [hexes, setHexes] = useState(() => createBoard())
+  return (
+    <>
+      <Board hexes={hexes} />
+      <button onClick={() => setHexes(createBoard())}>New board</button>
+    </>
+  )
 }
