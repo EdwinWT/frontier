@@ -1,2 +1,2 @@
-# pioneer
+# frontier
 Catan online
