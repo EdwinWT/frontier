@@ -1,10 +1,5 @@
 import { hexToPixel, hexCorners } from "../game/hex";
 
-const COLORS = {
-    wood: 'url(wood)', wheat: '#f9a825', sheep: '#9ccc65',
-    brick: '#c0562b', ore: '#78909c', desert: '#e6d3a3',
-}
-
 export default function Board({ hexes }) {
   return (
     <svg viewBox="-230 -210 460 420" className="board">
@@ -19,8 +14,8 @@ export default function Board({ hexes }) {
                     <stop offset="100%" stop-color="#216424" />
                 </linearGradient>
                 <linearGradient id="wheat" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#ffc86f" />
-                    <stop offset="100%" stop-color="#a16d19" />
+                    <stop offset="0%" stop-color="#fcf264" />
+                    <stop offset="100%" stop-color="#b9a321" />
                 </linearGradient>
                 <linearGradient id="sheep" x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stop-color="#c0e990" />
@@ -35,8 +30,8 @@ export default function Board({ hexes }) {
                     <stop offset="100%" stop-color="#687175" />
                 </linearGradient>
                 <linearGradient id="desert" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#8f661a" />
-                    <stop offset="100%" stop-color="#5c4a18" />
+                    <stop offset="0%" stop-color="#ffc86f" />
+                    <stop offset="100%" stop-color="#a16d19" />
                 </linearGradient>
             </defs>
             <polygon points={points} fill={`url(#${h.resource})`} stroke="#333" strokeWidth="5" />
