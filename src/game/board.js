@@ -2,11 +2,13 @@ const RESOURCES = [
     ...Array(4).fill("wood"),
     ...Array(4).fill("wheat"),
     ...Array(4).fill("sheep"),
-    ...Array(4).fill("brick"),
-    ...Array(4).fill("ore"),
+    ...Array(3).fill("brick"),
+    ...Array(3).fill("ore"),
     "desert",
 ];
 const NUMBERS = [2,3,3,4,4,5,5,6,6,8,8,9,9,10,10,11,11,12];
+const PORTS = [...Array(4).fill("three"), "wood", "wheat", "sheep", "brick", "ore"];
+const DEVS = [...Array(14).fill("knight"), ...Array(5).fill("vp"), ...Array(2).fill("rb"), ...Array(2).fill("mono"), ...Array(2).fill("yop")];
 
 //shuffle given array using fisher-yates alg
 function shuffle(arr) {
@@ -29,15 +31,19 @@ function hexCoords(radius = 2) { //5 tiles wide leads to possible q values of -2
     return coords;
 }
 
-//create the board
+//return array with all necessary board information mapped to hexes
 export function createBoard() {
     const resources = shuffle(RESOURCES);
     const numbers = shuffle(NUMBERS);
-    return hexCoords().map(({q,r},i) => ({
+    const ports = shuffle(PORTS);
+    const devs = shuffle(DEVS);
+    const board = hexCoords().map(({q,r},i) => ({
         id: `${q},${r}`,
         q,
         r,
         resource: resources[i],
         number: resources[i] === 'desert' ? null : numbers.pop(),
     }));
+
+    return board
 }
