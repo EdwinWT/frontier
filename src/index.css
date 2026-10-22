@@ -109,3 +109,27 @@ code {
   padding: 4px 8px;
   background: var(--code-bg);
 }
+
+.board { display: block; margin: 0 auto; width: min(90vw, 700px); }
+.board text { font-family: 'Times New Roman', Times, serif; fill: #222; }
+.board text.hot { fill: #c62828; }
+
+html, body {
+  scrollbar-width: none; 
+}
+
+/* Legacy WebKit browsers (Chrome, Safari, Opera) */
+html::-webkit-scrollbar, 
+body::-webkit-scrollbar {
+  display: none;
+}
+
+.spot { cursor: pointer; }
+.spot.vertex { fill: white; fill-opacity: 0.45; stroke: #333; stroke-width: 1.5; }
+.spot.vertex:hover { fill-opacity: 1; }
+.spot.edge { stroke: white; stroke-opacity: 0.4; stroke-linecap: round; }
+.spot.edge:hover { stroke-opacity: 1; }
+
+.status { text-align: center; font-weight: bold; border-bottom: 4px solid; width: fit-content; margin: 0 auto; }
+.error { text-align: center; color: #c62828; }
+.hands { list-style: none; text-align: center; padding: 0; font-weight: bold; text-shadow: 0 0 3px #000; }
