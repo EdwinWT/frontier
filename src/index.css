@@ -113,3 +113,13 @@ code {
 .board { display: block; margin: 0 auto; width: min(90vw, 700px); }
 .board text { font-family: 'Times New Roman', Times, serif; fill: #222; }
 .board text.hot { fill: #c62828; }
+
+html, body {
+  scrollbar-width: none; 
+}
+
+/* Legacy WebKit browsers (Chrome, Safari, Opera) */
+html::-webkit-scrollbar, 
+body::-webkit-scrollbar {
+  display: none;
+}
