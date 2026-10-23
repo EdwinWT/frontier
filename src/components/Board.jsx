@@ -1,89 +1,83 @@
-import { hexToPixel, hexCorners } from '../game/hex'
-import { PLAYER_COLORS } from '../game/engine'
+import { hexToPixel, hexCorners } from '../game/hex.js'
+import { PIECE_IMAGES, ROBBER_IMAGE } from '../game/assets.js'
 
 const COLORS = {
-  wood:   ['#3ca742', '#216424'],
-  wheat:  ['#fcf264', '#b9a321'],
-  sheep:  ['#c0e990', '#78a148'],
-  brick:  ['#ee6631', '#853b1e'],
-  ore:    ['#dee1e2', '#687175'],
-  desert: ['#ffc86f', '#a16d19'],
+  wood: ['#3ca742', '#216424'], wheat: ['#fcf264', '#b9a321'],
+  sheep: ['#c0e990', '#78a148'], brick: ['#ee6631', '#853b1e'],
+  ore: ['#dee1e2', '#687175'], desert: ['#ffc86f', '#a16d19'],
+}
+
+// SVG elements need explicit keyboard behavior to act like buttons.
+function targetProps(label, activate) {
+  return {
+    role: 'button', tabIndex: 0, 'aria-label': label,
+    onClick: activate,
+    onKeyDown: event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault()
+        activate()
+      }
+    },
+  }
 }
 
 export default function Board({
-  hexes, graph, settlements, roads,
-  legalVertices, legalEdges, onVertexClick, onEdgeClick,
+  hexes, graph, settlements, roads, robber,
+  legalVertices, legalEdges, legalHexes, vertexAction,
+  onVertexClick, onEdgeClick, onHexClick,
 }) {
   const { vertices, edges } = graph
-
   const line = id => {
     const e = edges.get(id)
     const a = vertices.get(e.a)
     const b = vertices.get(e.b)
     return { x1: a.x, y1: a.y, x2: b.x, y2: b.y }
   }
-
   return (
-    <svg viewBox="-230 -210 460 420" className="board">
+    <svg viewBox="-245 -220 490 440" className="board" role="group" aria-label="Game board. Highlighted spots are legal moves.">
       <defs>
         {Object.entries(COLORS).map(([resource, [from, to]]) => (
           <linearGradient key={resource} id={`grad-${resource}`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor={from} />
-            <stop offset="100%" stopColor={to} />
+            <stop offset="0%" stopColor={from} /><stop offset="100%" stopColor={to} />
           </linearGradient>
         ))}
       </defs>
-
-      {/* hexes */}
       {hexes.map(h => {
         const { x, y } = hexToPixel(h.q, h.r)
-        const points = hexCorners(x, y).map(p => p.join(',')).join(' ')
         return (
           <g key={h.id}>
-            <polygon points={points} fill={`url(#grad-${h.resource})`} stroke="#333" strokeWidth="3" />
-            {h.number && (
-              <>
-                <circle cx={x} cy={y} r="16" fill="#f5ecd0" />
-                <text x={x} y={y} textAnchor="middle" dominantBaseline="central"
-                      className={h.number === 6 || h.number === 8 ? 'hot' : ''}>
-                  {h.number}
-                </text>
-              </>
-            )}
+            <polygon points={hexCorners(x, y).map(p => p.join(',')).join(' ')} fill={`url(#grad-${h.resource})`} stroke="#333" strokeWidth="2" />
+            {h.number && <g>
+              <circle cx={x} cy={y} r="16" fill="#f5ecd0" />
+              <text x={x} y={y} textAnchor="middle" dominantBaseline="central" className={h.number === 6 || h.number === 8 ? 'hot' : ''}>{h.number}</text>
+            </g>}
+            {h.id === robber && <image href={ROBBER_IMAGE} x={x - 13} y={y - 37} width="26" height="26" pointerEvents="none" />}
           </g>
         )
       })}
-
-      {/* placed roads: dark outline, then player color on top */}
-      {Object.entries(roads).map(([id, player]) => (
-        <g key={id}>
-          <line {...line(id)} stroke="#222" strokeWidth="10" strokeLinecap="round" />
-          <line {...line(id)} stroke={PLAYER_COLORS[player]} strokeWidth="6" strokeLinecap="round" />
-        </g>
-      ))}
-
-      {/* clickable road spots */}
-      {legalEdges.map(id => (
-        <line key={id} {...line(id)} className="spot edge" strokeWidth="10"
-              onClick={() => onEdgeClick(id)} />
-      ))}
-
-      {/* placed settlements */}
+      {Object.entries(roads).map(([id, player]) => {
+        const { x1, y1, x2, y2 } = line(id)
+        const angle = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI - 90
+        return <image key={id} href={PIECE_IMAGES.road[player]} x="-4.5" y="-22" width="9" height="44"
+          transform={`translate(${(x1 + x2) / 2} ${(y1 + y2) / 2}) rotate(${angle})`} pointerEvents="none" />
+      })}
       {Object.entries(settlements).map(([id, s]) => {
         const v = vertices.get(id)
-        return (
-          <circle key={id} cx={v.x} cy={v.y} r="9"
-                  fill={PLAYER_COLORS[s.player]} stroke="#222" strokeWidth="2.5" />
-        )
+        return <image key={id} href={PIECE_IMAGES[s.type][s.player]} x={v.x - 14} y={v.y - 14} width="28" height="28" pointerEvents="none" />
       })}
-
-      {/* clickable settlement spots */}
+      {/* Keep interaction targets above artwork, independent of its size and shape. */}
+      {legalHexes.map(id => {
+        const h = hexes.find(hex => hex.id === id)
+        const { x, y } = hexToPixel(h.q, h.r)
+        return <polygon key={id} points={hexCorners(x, y, 44).map(p => p.join(',')).join(' ')} className="spot hex-target"
+          {...targetProps(`Move robber to ${h.resource} ${h.number ?? ''} at ${id}`, () => onHexClick(id))} />
+      })}
+      {legalEdges.map(id => <line key={id} {...line(id)} className="spot edge" strokeWidth="13"
+        {...targetProps(`Build road on ${id}`, () => onEdgeClick(id))} />)}
       {legalVertices.map(id => {
         const v = vertices.get(id)
-        return (
-          <circle key={id} cx={v.x} cy={v.y} r="8" className="spot vertex"
-                  onClick={() => onVertexClick(id)} />
-        )
+        return <circle key={id} cx={v.x} cy={v.y} r="10" className="spot vertex"
+          {...targetProps(`${vertexAction === 'city' ? 'Upgrade city' : 'Build settlement'} at ${id}`, () => onVertexClick(id))} />
       })}
     </svg>
   )

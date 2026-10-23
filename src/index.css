@@ -133,3 +133,57 @@ body::-webkit-scrollbar {
 .status { text-align: center; font-weight: bold; border-bottom: 4px solid; width: fit-content; margin: 0 auto; }
 .error { text-align: center; color: #c62828; }
 .hands { list-style: none; text-align: center; padding: 0; font-weight: bold; text-shadow: 0 0 3px #000; }
+/* Gameplay layout: board, turn controls, and shared local hands. */
+.game { padding: 0 24px 32px; text-align: left; }
+.game-heading, .player-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+.game .status { margin: 0; text-align: left; padding-bottom: 6px; }
+.notice { min-height: 1.5em; margin: 16px 0; }
+.game-layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 20px; align-items: start; }
+.board-panel { background: var(--code-bg); border: 1px solid var(--border); border-radius: 16px; padding: 8px; }
+.board { width: 100%; max-width: 700px; }
+.board-help { font-size: 13px; text-align: center; padding: 0 12px 12px; }
+.turn-panel { display: flex; flex-direction: column; gap: 12px; padding: 18px; border: 1px solid var(--border); border-radius: 16px; }
+.turn-panel h2 { margin: 0; }
+button, select, input { font: inherit; }
+button { cursor: pointer; padding: 9px 14px; border: 1px solid var(--border); border-radius: 8px; color: var(--text-h); background: var(--social-bg); }
+button:hover:not(:disabled), button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-bg); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+button.primary { background: var(--accent-bg); border-color: var(--accent-border); }
+.dice { display: flex; align-items: center; gap: 10px; }
+.dice span { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--border); background: var(--bg); border-radius: 9px; font-size: 24px; font-weight: bold; }
+.build-actions { display: grid; gap: 8px; }
+.build-actions button { text-align: left; }
+.build-actions small { display: block; font-size: 11px; }
+.bank-trade { display: grid; gap: 8px; padding-block: 10px; border-block: 1px solid var(--border); }
+h3 { margin: 0; font-size: 15px; color: var(--text-h); }
+.bank-trade label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+select, input { background: var(--bg); color: var(--text-h); border: 1px solid var(--border); border-radius: 5px; padding: 4px; }
+.players { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 24px; }
+.player-card { min-width: 0; border: 1px solid var(--border); border-top: 4px solid var(--player-color); border-radius: 12px; padding: 14px; }
+.player-card.active { box-shadow: 0 0 0 2px var(--player-color); }
+.player-heading { font-size: 14px; color: var(--text-h); }
+.resource-hand { display: flex; justify-content: space-between; gap: 8px; margin: 12px 0; }
+.resource { display: grid; justify-items: center; gap: 2px; min-width: 0; }
+.resource img { width: 42px; height: 58px; object-fit: contain; }
+.resource small, .player-card > small { font-size: 11px; }
+.resource strong { color: var(--text-h); }
+.bank-supply, .game-scope { font-size: 12px; margin-top: 16px; }
+.discard-form { padding: 18px; margin-top: 20px; border: 2px solid var(--accent-border); border-radius: 12px; }
+.discard-inputs { display: flex; gap: 16px; flex-wrap: wrap; margin: 12px 0; }
+.discard-inputs label { display: grid; gap: 4px; }
+.discard-inputs input { width: 65px; }
+.victims { display: grid; gap: 8px; }
+.spot.hex-target { fill: white; fill-opacity: 0.13; stroke: #fff; stroke-width: 2; stroke-dasharray: 5 3; }
+.spot:focus-visible { outline: none; stroke: #a100ff; stroke-width: 4; }
+.spot.vertex:focus-visible, .spot.vertex:hover { fill-opacity: 0.85; }
+.spot.edge:focus-visible, .spot.edge:hover { stroke-opacity: 1; }
+.spot.hex-target:focus-visible, .spot.hex-target:hover { fill-opacity: 0.35; }
+@media (max-width: 760px) {
+  .game { padding-inline: 12px; }
+  .game-layout { grid-template-columns: 1fr; }
+  .players { grid-template-columns: 1fr; }
+  .game-heading { align-items: flex-start; }
+  .game-heading > button { flex-shrink: 0; font-size: 13px; }
+}

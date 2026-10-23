@@ -1,108 +1,209 @@
-import { createBoard, buildGraph } from './board'
+import { createBoard, buildGraph } from './board.js'
 
-export const PLAYER_COLORS = ['#d32f2f', '#1976d2', '#ef8f00', '#f5f5f5']
-const EMPTY_HAND = { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 }
+export const PLAYER_COLORS = ['#d32f2f', '#1976d2', '#ef8f00', '#298647']
+export const RESOURCES = ['wood', 'brick', 'sheep', 'wheat', 'ore']
+export const COSTS = {
+  road: { wood: 1, brick: 1 },
+  settlement: { wood: 1, brick: 1, sheep: 1, wheat: 1 },
+  city: { wheat: 2, ore: 3 },
+}
+const emptyHand = () => Object.fromEntries(RESOURCES.map(r => [r, 0]))
+const graphs = new WeakMap()
+
+// Derived geometry stays outside JSON-safe game state.
+export function getGraph(state) {
+  if (!graphs.has(state.hexes)) graphs.set(state.hexes, buildGraph(state.hexes))
+  return graphs.get(state.hexes)
+}
 
 export function createGame(playerCount = 4) {
+  if (!Number.isInteger(playerCount) || playerCount < 2 || playerCount > 4) throw new Error('Choose between 2 and 4 players')
   const hexes = createBoard()
   return {
     hexes,
-    graph: buildGraph(hexes),          // never changes after this
-    players: Array.from({ length: playerCount }, (_, id) => ({
-      id,
-      resources: { ...EMPTY_HAND },
-    })),
-    settlements: {},                   // vertexId -> { player, type }
-    roads: {},                         // edgeId -> playerId
-    phase: 'setup',                    // 'setup' | 'play'
-    setupIndex: 0,                     // 0 .. 2n-1
-    setupStep: 'settlement',           // 'settlement' | 'road'
-    lastSettlement: null,              // road must touch this
-    turn: 0,
+    players: Array.from({ length: playerCount }, (_, id) => ({ id, resources: emptyHand() })),
+    bank: Object.fromEntries(RESOURCES.map(r => [r, 19])),
+    settlements: {}, roads: {},
+    phase: 'setup', setupIndex: 0, setupStep: 'settlement', lastSettlement: null,
+    turn: 0, turnStep: 'roll', dice: null,
+    robber: hexes.find(h => h.resource === 'desert').id,
+    discards: {}, victims: [], winner: null,
+    notice: 'Place your first settlement on a highlighted intersection.',
   }
 }
 
 export function setupOrder(n) {
   const forward = [...Array(n).keys()]
-  return [...forward, ...[...forward].reverse()]   // 0,1,2,3,3,2,1,0
+  return [...forward, ...[...forward].reverse()]
 }
-
 export function currentPlayerId(state) {
-  return state.phase === 'setup'
-    ? setupOrder(state.players.length)[state.setupIndex]
-    : state.turn
+  return state.phase === 'setup' ? setupOrder(state.players.length)[state.setupIndex] : state.turn
 }
-
-// Distance rule: spot is empty and no neighboring vertex is occupied
+export function score(state, player) {
+  return Object.values(state.settlements).reduce((n, s) => n + (s.player === player ? (s.type === 'city' ? 2 : 1) : 0), 0)
+}
+export function canAfford(state, type) {
+  const hand = state.players[currentPlayerId(state)].resources
+  return Object.entries(COSTS[type]).every(([r, n]) => hand[r] >= n)
+}
+const canBuild = state => state.phase === 'play' && state.turnStep === 'build'
+const pieceCount = (state, player, type) => type === 'road'
+  ? Object.values(state.roads).filter(p => p === player).length
+  : Object.values(state.settlements).filter(s => s.player === player && s.type === type).length
+function hasRoad(state, vertex, player) {
+  return [...getGraph(state).edges.values()].some(e => (e.a === vertex || e.b === vertex) && state.roads[e.id] === player)
+}
 export function legalSettlementVertices(state) {
-  if (state.phase !== 'setup' || state.setupStep !== 'settlement') return []
-  return [...state.graph.vertices.values()]
-    .filter(v =>
-      !state.settlements[v.id] &&
-      [...v.neighbors].every(n => !state.settlements[n])
-    )
+  const setup = state.phase === 'setup' && state.setupStep === 'settlement'
+  const player = currentPlayerId(state)
+  if (!setup && (!canBuild(state) || !canAfford(state, 'settlement'))) return []
+  if (pieceCount(state, player, 'settlement') >= 5) return []
+  return [...getGraph(state).vertices.values()]
+    .filter(v => !state.settlements[v.id] && [...v.neighbors].every(n => !state.settlements[n]) && (setup || hasRoad(state, v.id, player)))
     .map(v => v.id)
 }
-
-// Setup road: empty edge touching the settlement just placed
 export function legalRoadEdges(state) {
-  if (state.phase !== 'setup' || state.setupStep !== 'road') return []
-  return [...state.graph.edges.values()]
-    .filter(e =>
-      !state.roads[e.id] &&
-      (e.a === state.lastSettlement || e.b === state.lastSettlement)
-    )
+  const setup = state.phase === 'setup' && state.setupStep === 'road'
+  const player = currentPlayerId(state)
+  if (!setup && (!canBuild(state) || !canAfford(state, 'road'))) return []
+  if (pieceCount(state, player, 'road') >= 15) return []
+  const connects = vertex => {
+    const building = state.settlements[vertex]
+    // Opponents block continuation through their intersection.
+    return building ? building.player === player : hasRoad(state, vertex, player)
+  }
+  return [...getGraph(state).edges.values()]
+    .filter(e => !Object.hasOwn(state.roads, e.id) && (setup
+      ? e.a === state.lastSettlement || e.b === state.lastSettlement
+      : connects(e.a) || connects(e.b)))
     .map(e => e.id)
 }
+export function legalCityVertices(state) {
+  const player = currentPlayerId(state)
+  if (!canBuild(state) || !canAfford(state, 'city') || pieceCount(state, player, 'city') >= 4) return []
+  return Object.entries(state.settlements).filter(([, s]) => s.player === player && s.type === 'settlement').map(([id]) => id)
+}
+function exchange(state, player, changes) {
+  const hand = { ...state.players[player].resources }
+  const bank = { ...state.bank }
+  for (const [r, amount] of Object.entries(changes)) {
+    hand[r] += amount
+    bank[r] -= amount
+    if (hand[r] < 0 || bank[r] < 0) throw new Error('Not enough resources')
+  }
+  return { ...state, bank, players: state.players.map(p => p.id === player ? { ...p, resources: hand } : p) }
+}
+function pay(state, type) {
+  return exchange(state, currentPlayerId(state), Object.fromEntries(Object.entries(COSTS[type]).map(([r, n]) => [r, -n])))
+}
+function checkWinner(state) {
+  return score(state, state.turn) >= 10
+    ? { ...state, phase: 'finished', winner: state.turn, notice: `Player ${state.turn + 1} wins with 10 building points!` }
+    : state
+}
+function produce(state, total) {
+  const claims = state.players.map(() => emptyHand())
+  for (const [vertex, building] of Object.entries(state.settlements)) {
+    for (const id of getGraph(state).vertices.get(vertex).hexes) {
+      const hex = state.hexes.find(h => h.id === id)
+      if (hex.number === total && hex.id !== state.robber && hex.resource !== 'desert') {
+        claims[building.player][hex.resource] += building.type === 'city' ? 2 : 1
+      }
+    }
+  }
+  for (const r of RESOURCES) {
+    const recipients = claims.map((hand, id) => ({ id, amount: hand[r] })).filter(p => p.amount > 0)
+    const needed = recipients.reduce((n, p) => n + p.amount, 0)
+    // Short supply: no payout to multiple claimants; a sole claimant gets what remains.
+    if (needed > state.bank[r] && recipients.length > 1) continue
+    for (const { id, amount } of recipients) state = exchange(state, id, { [r]: Math.min(amount, state.bank[r]) })
+  }
+  return state
+}
 
+// Resolved random outcomes come from the controller so reducers remain deterministic.
+// A future online server must generate outcomes itself rather than trust clients.
 export function applyAction(state, action) {
+  const player = currentPlayerId(state)
   switch (action.type) {
     case 'PLACE_SETTLEMENT': {
-      if (!legalSettlementVertices(state).includes(action.vertex)) {
-        throw new Error('Illegal settlement spot')
-      }
-      const player = currentPlayerId(state)
-      let players = state.players
-
-      // second round: collect one resource per adjacent hex
-      if (state.setupIndex >= state.players.length) {
-        const vertex = state.graph.vertices.get(action.vertex)
-        const hand = { ...players[player].resources }
-        for (const hexId of vertex.hexes) {
-          const hex = state.hexes.find(h => h.id === hexId)
-          if (hex.resource !== 'desert') hand[hex.resource] += 1
+      if (!legalSettlementVertices(state).includes(action.vertex)) throw new Error('Illegal settlement spot or insufficient resources')
+      let next = state.phase === 'setup' ? state : pay(state, 'settlement')
+      if (state.phase === 'setup' && state.setupIndex >= state.players.length) {
+        const grant = emptyHand()
+        for (const id of getGraph(state).vertices.get(action.vertex).hexes) {
+          const hex = state.hexes.find(h => h.id === id)
+          if (hex.resource !== 'desert') grant[hex.resource]++
         }
-        players = players.map(p => (p.id === player ? { ...p, resources: hand } : p))
+        next = exchange(next, player, grant)
       }
-
-      return {
-        ...state,
-        players,
-        settlements: { ...state.settlements, [action.vertex]: { player, type: 'settlement' } },
-        setupStep: 'road',
-        lastSettlement: action.vertex,
-      }
+      next = { ...next, settlements: { ...next.settlements, [action.vertex]: { player, type: 'settlement' } }, notice: `Player ${player + 1} built a settlement.` }
+      return state.phase === 'setup' ? { ...next, setupStep: 'road', lastSettlement: action.vertex } : checkWinner(next)
     }
-
     case 'PLACE_ROAD': {
-      if (!legalRoadEdges(state).includes(action.edge)) {
-        throw new Error('Illegal road spot')
-      }
-      const player = currentPlayerId(state)
-      const nextIndex = state.setupIndex + 1
-      const done = nextIndex >= state.players.length * 2
-      return {
-        ...state,
-        roads: { ...state.roads, [action.edge]: player },
-        setupIndex: nextIndex,
-        setupStep: 'settlement',
-        lastSettlement: null,
-        phase: done ? 'play' : 'setup',
-        turn: 0,
-      }
+      if (!legalRoadEdges(state).includes(action.edge)) throw new Error('Illegal road spot or insufficient resources')
+      const next = state.phase === 'setup' ? state : pay(state, 'road')
+      const roads = { ...next.roads, [action.edge]: player }
+      if (state.phase !== 'setup') return { ...next, roads, notice: `Player ${player + 1} built a road.` }
+      const setupIndex = state.setupIndex + 1
+      const done = setupIndex === state.players.length * 2
+      return { ...next, roads, setupIndex, setupStep: 'settlement', lastSettlement: null,
+        phase: done ? 'play' : 'setup', notice: done ? 'Setup complete. Player 1 rolls first.' : 'Place your next settlement.' }
     }
-
-    default:
-      throw new Error(`Unknown action: ${action.type}`)
+    case 'UPGRADE_CITY': {
+      if (!legalCityVertices(state).includes(action.vertex)) throw new Error('Choose your own settlement and pay 2 wheat + 3 ore')
+      return checkWinner({ ...pay(state, 'city'), settlements: { ...state.settlements, [action.vertex]: { player, type: 'city' } }, notice: `Player ${player + 1} built a city.` })
+    }
+    case 'ROLL_DICE': {
+      if (state.phase !== 'play' || state.turnStep !== 'roll') throw new Error('You can only roll once at the start of your turn')
+      if (!Array.isArray(action.dice) || action.dice.length !== 2 || action.dice.some(d => !Number.isInteger(d) || d < 1 || d > 6)) throw new Error('Invalid dice')
+      const total = action.dice[0] + action.dice[1]
+      const next = { ...state, dice: [...action.dice], turnStep: 'build', notice: `Rolled ${total}. Resources distributed to eligible buildings.` }
+      if (total !== 7) return produce(next, total)
+      const discards = {}
+      for (const p of state.players) {
+        const count = Object.values(p.resources).reduce((a, b) => a + b, 0)
+        if (count > 7) discards[p.id] = Math.floor(count / 2)
+      }
+      return { ...next, discards, turnStep: Object.keys(discards).length ? 'discard' : 'robber', notice: 'Seven! Resolve discards, then move the robber.' }
+    }
+    case 'DISCARD': {
+      if (state.phase !== 'play' || state.turnStep !== 'discard' || !Object.hasOwn(state.discards, action.player)) throw new Error('This player does not need to discard')
+      const cards = action.resources
+      const invalidCards = !cards || Object.keys(cards).some(r => !RESOURCES.includes(r)) ||
+        RESOURCES.some(r => !Number.isInteger(cards[r] ?? 0) || (cards[r] ?? 0) < 0)
+      if (invalidCards || Object.values(cards).reduce((a, b) => a + b, 0) !== state.discards[action.player]) {
+        throw new Error('Select exactly the required number of cards')
+      }
+      const next = exchange(state, Number(action.player), Object.fromEntries(Object.entries(cards).map(([r, n]) => [r, -n])))
+      const discards = { ...state.discards }
+      delete discards[action.player]
+      return { ...next, discards, turnStep: Object.keys(discards).length ? 'discard' : 'robber' }
+    }
+    case 'MOVE_ROBBER': {
+      if (state.phase !== 'play' || state.turnStep !== 'robber' || action.hex === state.robber || !state.hexes.some(h => h.id === action.hex)) throw new Error('Move the robber to a different hex')
+      const victims = [...new Set(Object.entries(state.settlements)
+        .filter(([id, s]) => s.player !== player && getGraph(state).vertices.get(id).hexes.includes(action.hex) && Object.values(state.players[s.player].resources).some(n => n > 0))
+        .map(([, s]) => s.player))]
+      return { ...state, robber: action.hex, victims, turnStep: victims.length ? 'steal' : 'build', notice: victims.length ? 'Choose a neighboring player to steal a random card.' : 'Robber moved. You may build or end your turn.' }
+    }
+    case 'STEAL': {
+      if (state.phase !== 'play' || state.turnStep !== 'steal' || !state.victims.includes(action.victim) || !Number.isFinite(action.random) || action.random < 0 || action.random >= 1) throw new Error('Choose an eligible victim')
+      const hand = state.players[action.victim].resources
+      const cards = RESOURCES.flatMap(r => Array(hand[r]).fill(r))
+      const resource = cards[Math.floor(action.random * cards.length)]
+      const next = exchange(exchange(state, action.victim, { [resource]: -1 }), player, { [resource]: 1 })
+      return { ...next, victims: [], turnStep: 'build', notice: `Player ${player + 1} stole one card.` }
+    }
+    case 'BANK_TRADE': {
+      if (!canBuild(state) || !RESOURCES.includes(action.give) || !RESOURCES.includes(action.receive) || action.give === action.receive) throw new Error('Choose two different resources during the build step')
+      return { ...exchange(state, player, { [action.give]: -4, [action.receive]: 1 }), notice: 'Traded 4 cards for 1 with the bank.' }
+    }
+    case 'END_TURN': {
+      if (!canBuild(state)) throw new Error('Roll and finish pending actions before ending your turn')
+      const turn = (state.turn + 1) % state.players.length
+      return { ...state, turn, turnStep: 'roll', dice: null, notice: `Player ${turn + 1}: roll the dice.` }
+    }
+    default: throw new Error(`Unknown action: ${action.type}`)
   }
 }

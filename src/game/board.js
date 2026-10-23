@@ -1,4 +1,4 @@
-import { hexToPixel, hexCorners } from './hex'
+import { hexToPixel, hexCorners } from './hex.js'
 
 const RESOURCES = [
     ...Array(4).fill("wood"),
@@ -9,8 +9,6 @@ const RESOURCES = [
     "desert",
 ];
 const NUMBERS = [2,3,3,4,4,5,5,6,6,8,8,9,9,10,10,11,11,12];
-const PORTS = [...Array(4).fill("three"), "wood", "wheat", "sheep", "brick", "ore"];
-const DEVS = [...Array(14).fill("knight"), ...Array(5).fill("vp"), ...Array(2).fill("rb"), ...Array(2).fill("mono"), ...Array(2).fill("yop")];
 
 const round = v => Math.round(v * 10) / 10
 const key = ([x, y]) => `${round(x)},${round(y)}`
@@ -79,8 +77,6 @@ function hasAdjacentHot(hexes) {
 function generateHexes() {
     const resources = shuffle(RESOURCES)
     const numbers = shuffle(NUMBERS)
-    const ports = shuffle(PORTS);
-    const devs = shuffle(DEVS);
     return hexCoords().map(({ q, r }, i) => ({
         id: `${q},${r}`,
         q,
