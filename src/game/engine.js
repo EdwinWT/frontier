@@ -27,7 +27,7 @@ export function createGame(playerCount = 4) {
     phase: 'setup', setupIndex: 0, setupStep: 'settlement', lastSettlement: null,
     turn: 0, turnStep: 'roll', dice: null,
     robber: hexes.find(h => h.resource === 'desert').id,
-    discards: {}, victims: [], winner: null,
+    discards: {}, victims: [], winner: null, tradeOffer: null,
     notice: 'Place your first settlement on a highlighted intersection.',
   }
 }
@@ -47,6 +47,21 @@ export function canAfford(state, type) {
   return Object.entries(COSTS[type]).every(([r, n]) => hand[r] >= n)
 }
 const canBuild = state => state.phase === 'play' && state.turnStep === 'build'
+export function canAcceptTrade(state, player) {
+  const offer = state.tradeOffer
+  return Boolean(canBuild(state) && offer && offer.player === state.turn &&
+    Number.isInteger(player) && state.players[player] && player !== offer.player &&
+    RESOURCES.every(r => state.players[player].resources[r] >= offer.request[r] &&
+      state.players[offer.player].resources[r] >= offer.give[r]))
+}
+
+function tradeCards(cards) {
+  if (!cards || typeof cards !== 'object' || Array.isArray(cards) ||
+    Object.keys(cards).some(r => !RESOURCES.includes(r)) ||
+    RESOURCES.some(r => !Number.isSafeInteger(cards[r] ?? 0) || (cards[r] ?? 0) < 0) ||
+    !RESOURCES.some(r => cards[r] > 0)) throw new Error('Select positive whole card quantities on both sides of the trade')
+  return Object.fromEntries(RESOURCES.map(r => [r, cards[r] ?? 0]))
+}
 const pieceCount = (state, player, type) => type === 'road'
   ? Object.values(state.roads).filter(p => p === player).length
   : Object.values(state.settlements).filter(s => s.player === player && s.type === type).length
@@ -199,10 +214,32 @@ export function applyAction(state, action) {
       if (!canBuild(state) || !RESOURCES.includes(action.give) || !RESOURCES.includes(action.receive) || action.give === action.receive) throw new Error('Choose two different resources during the build step')
       return { ...exchange(state, player, { [action.give]: -4, [action.receive]: 1 }), notice: 'Traded 4 cards for 1 with the bank.' }
     }
+    case 'OFFER_TRADE': {
+      if (!canBuild(state) || action.player !== player) throw new Error('Only the current player may offer a trade during the build step')
+      const give = tradeCards(action.give)
+      const request = tradeCards(action.request)
+      if (RESOURCES.some(r => give[r] > state.players[player].resources[r])) throw new Error('You do not have the offered resources')
+      if (RESOURCES.some(r => give[r] && request[r])) throw new Error('Choose different resources to give and request')
+      return { ...state, tradeOffer: { player, give, request }, notice: `Player ${player + 1} offered a trade to all players.` }
+    }
+    case 'CANCEL_TRADE': {
+      if (!canBuild(state) || !state.tradeOffer || action.player !== state.tradeOffer.player) throw new Error('Only the offering player may cancel this trade')
+      return { ...state, tradeOffer: null, notice: 'Trade offer canceled.' }
+    }
+    case 'ACCEPT_TRADE': {
+      if (!canAcceptTrade(state, action.player)) throw new Error('Trade unavailable: both players must have all required resources')
+      const offer = state.tradeOffer
+      const players = state.players.map(p => {
+        if (p.id !== offer.player && p.id !== action.player) return p
+        const direction = p.id === offer.player ? 1 : -1
+        return { ...p, resources: Object.fromEntries(RESOURCES.map(r => [r, p.resources[r] + direction * (offer.request[r] - offer.give[r])])) }
+      })
+      return { ...state, players, tradeOffer: null, notice: `Player ${action.player + 1} accepted Player ${offer.player + 1}'s trade.` }
+    }
     case 'END_TURN': {
       if (!canBuild(state)) throw new Error('Roll and finish pending actions before ending your turn')
       const turn = (state.turn + 1) % state.players.length
-      return { ...state, turn, turnStep: 'roll', dice: null, notice: `Player ${turn + 1}: roll the dice.` }
+      return { ...state, turn, turnStep: 'roll', dice: null, tradeOffer: null, notice: `Player ${turn + 1}: roll the dice.` }
     }
     default: throw new Error(`Unknown action: ${action.type}`)
   }

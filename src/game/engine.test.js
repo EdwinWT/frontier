@@ -261,3 +261,48 @@ test('stealing samples cards rather than resource types and keeps the bank uncha
   }
   assert.equal(JSON.stringify(state), snapshot)
 })
+
+
+test('player trade transfers multiple resources atomically without using the bank', () => {
+  let state = { ...createGame(), phase: 'play', turnStep: 'build' }
+  state = fund(state, 0, { wood: 3, sheep: 1 })
+  state = fund(state, 1, { brick: 2, ore: 1 })
+  const original = JSON.stringify(state)
+  const offer = { type: 'OFFER_TRADE', player: 0, give: { wood: 2, sheep: 1 }, request: { brick: 2, ore: 1 } }
+  const offered = applyAction(state, offer)
+  offer.give.wood = 99
+  assert.equal(offered.tradeOffer.give.wood, 2)
+  assert.throws(() => applyAction(offered, { type: 'ACCEPT_TRADE', player: 0 }))
+  assert.throws(() => applyAction(offered, { type: 'ACCEPT_TRADE', player: 2 }))
+  assert.throws(() => applyAction(offered, { type: 'ACCEPT_TRADE', player: 99 }))
+  const next = applyAction(offered, { type: 'ACCEPT_TRADE', player: 1 })
+  assert.deepEqual(next.players[0].resources, { wood: 1, brick: 2, sheep: 0, wheat: 0, ore: 1 })
+  assert.deepEqual(next.players[1].resources, { wood: 2, brick: 0, sheep: 1, wheat: 0, ore: 0 })
+  assert.deepEqual(next.bank, state.bank)
+  assert.equal(next.turn, 0)
+  assert.equal(next.tradeOffer, null)
+  assert.equal(JSON.stringify(state), original)
+  assert.throws(() => applyAction(next, { type: 'ACCEPT_TRADE', player: 1 }))
+  conservation(next)
+})
+
+test('trade validates phase, ownership, card quantities, and current affordability', () => {
+  let state = fund({ ...createGame(), phase: 'play', turnStep: 'build' }, 0, { wood: 4 })
+  state = fund(state, 1, { brick: 2 })
+  const offer = { type: 'OFFER_TRADE', player: 0, give: { wood: 2 }, request: { brick: 2 } }
+  for (const patch of [{ give: {} }, { give: { wood: -1 } }, { give: { wood: 1.5 } }, { give: { wood: 5 } }, { request: { gold: 1 } }, { request: { wood: 1 } }, { player: 1 }]) {
+    assert.throws(() => applyAction(state, { ...offer, ...patch }))
+  }
+  for (const patch of [{ phase: 'setup' }, { phase: 'finished' }, { turnStep: 'roll' }, { turnStep: 'discard' }]) {
+    assert.throws(() => applyAction({ ...state, ...patch }, offer))
+  }
+  const offered = applyAction(state, offer)
+  assert.throws(() => applyAction(fund(offered, 1, { brick: 1 }), { type: 'ACCEPT_TRADE', player: 1 }))
+  const spent = applyAction(offered, { type: 'BANK_TRADE', give: 'wood', receive: 'ore' })
+  assert.throws(() => applyAction(spent, { type: 'ACCEPT_TRADE', player: 1 }))
+  assert.throws(() => applyAction(offered, { type: 'CANCEL_TRADE', player: 1 }))
+  assert.equal(applyAction(offered, { type: 'CANCEL_TRADE', player: 0 }).tradeOffer, null)
+  const ended = applyAction(offered, { type: 'END_TURN' })
+  assert.equal(ended.tradeOffer, null)
+  assert.throws(() => applyAction(ended, { type: 'ACCEPT_TRADE', player: 1 }))
+})
