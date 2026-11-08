@@ -1,16 +1,28 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  createGame, getGraph, applyAction, currentPlayerId, setupOrder, score,
-  legalSettlementVertices, legalRoadEdges, legalCityVertices, RESOURCES,
+  createGame,
+  getGraph,
+  applyAction,
+  currentPlayerId,
+  setupOrder,
+  score,
+  legalSettlementVertices,
+  legalRoadEdges,
+  legalCityVertices,
+  RESOURCES,
 } from './engine.js'
 
 function setup() {
   let state = createGame()
   while (state.phase === 'setup') {
-    state = state.setupStep === 'settlement'
-      ? applyAction(state, { type: 'PLACE_SETTLEMENT', vertex: legalSettlementVertices(state)[0] })
-      : applyAction(state, { type: 'PLACE_ROAD', edge: legalRoadEdges(state)[0] })
+    state =
+      state.setupStep === 'settlement'
+        ? applyAction(state, {
+            type: 'PLACE_SETTLEMENT',
+            vertex: legalSettlementVertices(state)[0],
+          })
+        : applyAction(state, { type: 'PLACE_ROAD', edge: legalRoadEdges(state)[0] })
   }
   return state
 }
@@ -18,8 +30,12 @@ function fund(state, player, resources) {
   const old = state.players[player].resources
   return {
     ...state,
-    players: state.players.map(p => p.id === player ? { ...p, resources: { ...old, ...resources } } : p),
-    bank: Object.fromEntries(RESOURCES.map(r => [r, state.bank[r] + old[r] - (resources[r] ?? old[r])])),
+    players: state.players.map((p) =>
+      p.id === player ? { ...p, resources: { ...old, ...resources } } : p,
+    ),
+    bank: Object.fromEntries(
+      RESOURCES.map((r) => [r, state.bank[r] + old[r] - (resources[r] ?? old[r])]),
+    ),
   }
 }
 function conservation(state) {
@@ -31,12 +47,16 @@ function conservation(state) {
 }
 function productionFixture() {
   const state = createGame()
-  const hex = state.hexes.find(h => h.resource !== 'desert')
-  const adjacent = [...getGraph(state).vertices.values()].filter(v => v.hexes.includes(hex.id))
+  const hex = state.hexes.find((h) => h.resource !== 'desert')
+  const adjacent = [...getGraph(state).vertices.values()].filter((v) => v.hexes.includes(hex.id))
   return {
-    ...state, phase: 'play',
-    hexes: state.hexes.map(h => ({ ...h, number: h.id === hex.id ? 6 : null })),
-    settlements: { [adjacent[0].id]: { player: 0, type: 'settlement' }, [adjacent[2].id]: { player: 1, type: 'city' } },
+    ...state,
+    phase: 'play',
+    hexes: state.hexes.map((h) => ({ ...h, number: h.id === hex.id ? 6 : null })),
+    settlements: {
+      [adjacent[0].id]: { player: 0, type: 'settlement' },
+      [adjacent[2].id]: { player: 1, type: 'city' },
+    },
     testHex: hex,
   }
 }
@@ -55,10 +75,11 @@ test('generation and setup: topology, snake order, distance, free pieces, starti
       const secondRound = state.setupIndex >= 4
       state = applyAction(state, { type: 'PLACE_SETTLEMENT', vertex })
       const expected = { ...before }
-      if (secondRound) for (const id of getGraph(state).vertices.get(vertex).hexes) {
-        const hex = state.hexes.find(h => h.id === id)
-        if (hex.resource !== 'desert') expected[hex.resource]++
-      }
+      if (secondRound)
+        for (const id of getGraph(state).vertices.get(vertex).hexes) {
+          const hex = state.hexes.find((h) => h.id === id)
+          if (hex.resource !== 'desert') expected[hex.resource]++
+        }
       assert.deepEqual(state.players[player].resources, expected)
       const edge = legalRoadEdges(state)[0]
       const occupied = { ...state, roads: { ...state.roads, [edge]: 0 } }
@@ -69,7 +90,9 @@ test('generation and setup: topology, snake order, distance, free pieces, starti
     assert.deepEqual(seen, setupOrder(4))
     assert.equal(Object.keys(state.settlements).length, 8)
     assert.equal(Object.keys(state.roads).length, 8)
-    for (const id of Object.keys(state.settlements)) for (const neighbor of getGraph(state).vertices.get(id).neighbors) assert.ok(!state.settlements[neighbor])
+    for (const id of Object.keys(state.settlements))
+      for (const neighbor of getGraph(state).vertices.get(id).neighbors)
+        assert.ok(!state.settlements[neighbor])
     assert.equal(state.turnStep, 'roll')
     assert.equal(state.turn, 0)
   }
@@ -107,7 +130,10 @@ test('production pays all players, doubles cities, blocks robber hex, and preser
   assert.equal(next.players[1].resources[r], 2)
   assert.equal(next.bank[r], 16)
   assert.equal(JSON.stringify(state), snapshot)
-  const blocked = applyAction({ ...state, robber: state.testHex.id }, { type: 'ROLL_DICE', dice: [3, 3] })
+  const blocked = applyAction(
+    { ...state, robber: state.testHex.id },
+    { type: 'ROLL_DICE', dice: [3, 3] },
+  )
   assert.equal(blocked.players[0].resources[r], 0)
   assert.equal(blocked.players[1].resources[r], 0)
   conservation(next)
@@ -140,9 +166,15 @@ test('paid connected roads deduct cost, cannot overwrite, and stop at enemy buil
   assert.throws(() => applyAction(next, { type: 'PLACE_ROAD', edge }))
   conservation(next)
   const graph = getGraph(state)
-  const junction = [...graph.vertices.values()].find(v => v.neighbors.size === 3)
-  const incident = [...graph.edges.values()].filter(e => e.a === junction.id || e.b === junction.id)
-  const blocked = { ...state, roads: { [incident[0].id]: 0 }, settlements: { [junction.id]: { player: 1, type: 'settlement' } } }
+  const junction = [...graph.vertices.values()].find((v) => v.neighbors.size === 3)
+  const incident = [...graph.edges.values()].filter(
+    (e) => e.a === junction.id || e.b === junction.id,
+  )
+  const blocked = {
+    ...state,
+    roads: { [incident[0].id]: 0 },
+    settlements: { [junction.id]: { player: 1, type: 'settlement' } },
+  }
   assert.ok(!legalRoadEdges(blocked).includes(incident[1].id))
   const empty = { ...blocked, settlements: {} }
   assert.ok(legalRoadEdges(empty).includes(incident[1].id))
@@ -150,10 +182,12 @@ test('paid connected roads deduct cost, cannot overwrite, and stop at enemy buil
 
 test('paid settlements require a road and distance; cities upgrade and return the settlement piece', () => {
   let state = { ...setup(), turnStep: 'build' }
-  state = fund(state, 0, Object.fromEntries(RESOURCES.map(r => [r, 6])))
+  state = fund(state, 0, Object.fromEntries(RESOURCES.map((r) => [r, 6])))
   const graph = getGraph(state)
-  const vertex = [...graph.vertices.values()].find(v => !state.settlements[v.id] && [...v.neighbors].every(n => !state.settlements[n]))
-  const edge = [...graph.edges.values()].find(e => e.a === vertex.id || e.b === vertex.id)
+  const vertex = [...graph.vertices.values()].find(
+    (v) => !state.settlements[v.id] && [...v.neighbors].every((n) => !state.settlements[n]),
+  )
+  const edge = [...graph.edges.values()].find((e) => e.a === vertex.id || e.b === vertex.id)
   state = { ...state, roads: { ...state.roads, [edge.id]: 0 } }
   assert.ok(legalSettlementVertices(state).includes(vertex.id))
   const withoutRoads = { ...state, roads: {} }
@@ -173,34 +207,60 @@ test('paid settlements require a road and distance; cities upgrade and return th
 
 test('insufficient funds and physical road/settlement/city limits reject building', () => {
   let state = { ...setup(), turnStep: 'build' }
-  state = fund(state, 0, Object.fromEntries(RESOURCES.map(r => [r, 0])))
+  state = fund(state, 0, Object.fromEntries(RESOURCES.map((r) => [r, 0])))
   assert.equal(legalRoadEdges(state).length, 0)
   assert.equal(legalCityVertices(state).length, 0)
-  state = fund(state, 0, Object.fromEntries(RESOURCES.map(r => [r, 6])))
+  state = fund(state, 0, Object.fromEntries(RESOURCES.map((r) => [r, 6])))
   const edges = [...getGraph(state).edges.keys()]
-  assert.equal(legalRoadEdges({ ...state, roads: Object.fromEntries(edges.slice(0, 15).map(id => [id, 0])) }).length, 0)
+  assert.equal(
+    legalRoadEdges({ ...state, roads: Object.fromEntries(edges.slice(0, 15).map((id) => [id, 0])) })
+      .length,
+    0,
+  )
   const vertices = [...getGraph(state).vertices.keys()]
-  assert.equal(legalCityVertices({ ...state, settlements: Object.fromEntries(vertices.slice(0, 5).map((id, i) => [id, { player: 0, type: i < 4 ? 'city' : 'settlement' }])) }).length, 0)
-  assert.equal(legalSettlementVertices({ ...state, settlements: Object.fromEntries(vertices.slice(0, 5).map(id => [id, { player: 0, type: 'settlement' }])) }).length, 0)
+  assert.equal(
+    legalCityVertices({
+      ...state,
+      settlements: Object.fromEntries(
+        vertices
+          .slice(0, 5)
+          .map((id, i) => [id, { player: 0, type: i < 4 ? 'city' : 'settlement' }]),
+      ),
+    }).length,
+    0,
+  )
+  assert.equal(
+    legalSettlementVertices({
+      ...state,
+      settlements: Object.fromEntries(
+        vertices.slice(0, 5).map((id) => [id, { player: 0, type: 'settlement' }]),
+      ),
+    }).length,
+    0,
+  )
 })
 
 test('seven requires exact discards, then robber movement and eligible weighted stealing', () => {
   let state = setup()
-  state = fund(state, 0, Object.fromEntries(RESOURCES.map(r => [r, r === 'wood' ? 9 : 0])))
-  state = fund(state, 1, Object.fromEntries(RESOURCES.map(r => [r, r === 'brick' ? 8 : 0])))
-  for (const id of [2, 3]) state = fund(state, id, Object.fromEntries(RESOURCES.map(r => [r, 0])))
+  state = fund(state, 0, Object.fromEntries(RESOURCES.map((r) => [r, r === 'wood' ? 9 : 0])))
+  state = fund(state, 1, Object.fromEntries(RESOURCES.map((r) => [r, r === 'brick' ? 8 : 0])))
+  for (const id of [2, 3]) state = fund(state, id, Object.fromEntries(RESOURCES.map((r) => [r, 0])))
   state = applyAction(state, { type: 'ROLL_DICE', dice: [3, 4] })
   assert.deepEqual(state.discards, { 0: 4, 1: 4 })
   assert.throws(() => applyAction(state, { type: 'END_TURN' }))
   assert.throws(() => applyAction(state, { type: 'DISCARD', player: 0, resources: { wood: 3 } }))
-  assert.throws(() => applyAction(state, { type: 'DISCARD', player: 0, resources: { wood: 4, ore: -1, wheat: 1 } }))
+  assert.throws(() =>
+    applyAction(state, { type: 'DISCARD', player: 0, resources: { wood: 4, ore: -1, wheat: 1 } }),
+  )
   state = applyAction(state, { type: 'DISCARD', player: 0, resources: { wood: 4 } })
   assert.equal(state.turnStep, 'discard')
   state = applyAction(state, { type: 'DISCARD', player: 1, resources: { brick: 4 } })
   assert.equal(state.turnStep, 'robber')
   assert.throws(() => applyAction(state, { type: 'MOVE_ROBBER', hex: state.robber }))
   const enemyVertex = Object.entries(state.settlements).find(([, s]) => s.player === 1)[0]
-  const hex = getGraph(state).vertices.get(enemyVertex).hexes.find(id => id !== state.robber)
+  const hex = getGraph(state)
+    .vertices.get(enemyVertex)
+    .hexes.find((id) => id !== state.robber)
   state = applyAction(state, { type: 'MOVE_ROBBER', hex })
   assert.equal(state.turnStep, 'steal')
   assert.ok(state.victims.includes(1))
@@ -217,7 +277,10 @@ test('seven with small hands and no eligible victim proceeds to building', () =>
   state = { ...state, phase: 'play' }
   state = applyAction(state, { type: 'ROLL_DICE', dice: [1, 6] })
   assert.equal(state.turnStep, 'robber')
-  state = applyAction(state, { type: 'MOVE_ROBBER', hex: state.hexes.find(h => h.id !== state.robber).id })
+  state = applyAction(state, {
+    type: 'MOVE_ROBBER',
+    hex: state.hexes.find((h) => h.id !== state.robber).id,
+  })
   assert.equal(state.turnStep, 'build')
 })
 
@@ -240,7 +303,12 @@ test('ten building points ends the local game and disallows further actions', ()
   let state = { ...createGame(), phase: 'play', turnStep: 'build' }
   state = fund(state, 0, { wheat: 2, ore: 3 })
   const ids = [...getGraph(state).vertices.keys()]
-  state = { ...state, settlements: Object.fromEntries(ids.slice(0, 6).map((id, i) => [id, { player: 0, type: i < 3 ? 'city' : 'settlement' }])) }
+  state = {
+    ...state,
+    settlements: Object.fromEntries(
+      ids.slice(0, 6).map((id, i) => [id, { player: 0, type: i < 3 ? 'city' : 'settlement' }]),
+    ),
+  }
   assert.equal(score(state, 0), 9)
   state = applyAction(state, { type: 'UPGRADE_CITY', vertex: ids[3] })
   assert.equal(state.phase, 'finished')
@@ -253,7 +321,12 @@ test('stealing samples cards rather than resource types and keeps the bank uncha
   let state = { ...createGame(), phase: 'play', turnStep: 'steal', victims: [1] }
   state = fund(state, 1, { wood: 1, brick: 3 })
   const snapshot = JSON.stringify(state)
-  for (const [random, expected] of [[0, 'wood'], [0.249, 'wood'], [0.25, 'brick'], [0.999, 'brick']]) {
+  for (const [random, expected] of [
+    [0, 'wood'],
+    [0.249, 'wood'],
+    [0.25, 'brick'],
+    [0.999, 'brick'],
+  ]) {
     const next = applyAction(state, { type: 'STEAL', victim: 1, random })
     assert.equal(next.players[0].resources[expected], 1)
     assert.deepEqual(next.bank, state.bank)
@@ -262,13 +335,17 @@ test('stealing samples cards rather than resource types and keeps the bank uncha
   assert.equal(JSON.stringify(state), snapshot)
 })
 
-
 test('player trade transfers multiple resources atomically without using the bank', () => {
   let state = { ...createGame(), phase: 'play', turnStep: 'build' }
   state = fund(state, 0, { wood: 3, sheep: 1 })
   state = fund(state, 1, { brick: 2, ore: 1 })
   const original = JSON.stringify(state)
-  const offer = { type: 'OFFER_TRADE', player: 0, give: { wood: 2, sheep: 1 }, request: { brick: 2, ore: 1 } }
+  const offer = {
+    type: 'OFFER_TRADE',
+    player: 0,
+    give: { wood: 2, sheep: 1 },
+    request: { brick: 2, ore: 1 },
+  }
   const offered = applyAction(state, offer)
   offer.give.wood = 99
   assert.equal(offered.tradeOffer.give.wood, 2)
@@ -290,14 +367,29 @@ test('trade validates phase, ownership, card quantities, and current affordabili
   let state = fund({ ...createGame(), phase: 'play', turnStep: 'build' }, 0, { wood: 4 })
   state = fund(state, 1, { brick: 2 })
   const offer = { type: 'OFFER_TRADE', player: 0, give: { wood: 2 }, request: { brick: 2 } }
-  for (const patch of [{ give: {} }, { give: { wood: -1 } }, { give: { wood: 1.5 } }, { give: { wood: 5 } }, { request: { gold: 1 } }, { request: { wood: 1 } }, { player: 1 }]) {
+  for (const patch of [
+    { give: {} },
+    { give: { wood: -1 } },
+    { give: { wood: 1.5 } },
+    { give: { wood: 5 } },
+    { request: { gold: 1 } },
+    { request: { wood: 1 } },
+    { player: 1 },
+  ]) {
     assert.throws(() => applyAction(state, { ...offer, ...patch }))
   }
-  for (const patch of [{ phase: 'setup' }, { phase: 'finished' }, { turnStep: 'roll' }, { turnStep: 'discard' }]) {
+  for (const patch of [
+    { phase: 'setup' },
+    { phase: 'finished' },
+    { turnStep: 'roll' },
+    { turnStep: 'discard' },
+  ]) {
     assert.throws(() => applyAction({ ...state, ...patch }, offer))
   }
   const offered = applyAction(state, offer)
-  assert.throws(() => applyAction(fund(offered, 1, { brick: 1 }), { type: 'ACCEPT_TRADE', player: 1 }))
+  assert.throws(() =>
+    applyAction(fund(offered, 1, { brick: 1 }), { type: 'ACCEPT_TRADE', player: 1 }),
+  )
   const spent = applyAction(offered, { type: 'BANK_TRADE', give: 'wood', receive: 'ore' })
   assert.throws(() => applyAction(spent, { type: 'ACCEPT_TRADE', player: 1 }))
   assert.throws(() => applyAction(offered, { type: 'CANCEL_TRADE', player: 1 }))
