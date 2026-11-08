@@ -40,6 +40,32 @@ export function buildGraph(hexes) {
   return { vertices, edges }
 }
 
+// Nine separated coastal edges: four generic ports and one for each resource.
+export function createPorts(hexes) {
+  const { vertices, edges } = buildGraph(hexes)
+  const coast = [...edges.values()].filter((edge) => {
+    const a = vertices.get(edge.a)
+    const b = vertices.get(edge.b)
+    return a.hexes.filter((id) => b.hexes.includes(id)).length === 1
+  })
+  const midpoint = (edge) => {
+    const a = vertices.get(edge.a)
+    const b = vertices.get(edge.b)
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+  }
+  coast.sort((a, b) => {
+    const p = midpoint(a)
+    const q = midpoint(b)
+    return Math.atan2(p.y, p.x) - Math.atan2(q.y, q.x)
+  })
+  return [null, 'wood', null, 'brick', 'sheep', null, 'wheat', null, 'ore'].map(
+    (resource, index) => {
+      const edge = coast[Math.floor((index * coast.length) / 9)]
+      return { id: edge.id, vertices: [edge.a, edge.b], resource, ...midpoint(edge) }
+    },
+  )
+}
+
 //shuffle given array using fisher-yates alg
 function shuffle(arr) {
   const a = [...arr]

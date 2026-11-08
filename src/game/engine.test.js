@@ -11,6 +11,9 @@ import {
   legalRoadEdges,
   legalCityVertices,
   RESOURCES,
+  availablePorts,
+  bankTradeRatios,
+  canBankTrade,
 } from './engine.js'
 
 function setup() {
@@ -297,6 +300,89 @@ test('bank trade exchanges 4:1, rejects missing funds/supply, and preserves cons
   state = fund(state, 0, { wood: 4 })
   state = fund(state, 1, { ore: state.players[1].resources.ore + state.bank.ore })
   assert.throws(() => applyAction(state, { type: 'BANK_TRADE', give: 'wood', receive: 'ore' }))
+})
+
+test('ports occupy nine separated coastal edges and survive JSON serialization', () => {
+  const state = createGame()
+  const graph = getGraph(state)
+  assert.equal(state.ports.length, 9)
+  assert.equal(state.ports.filter((p) => p.resource === null).length, 4)
+  assert.deepEqual(
+    state.ports
+      .filter((p) => p.resource)
+      .map((p) => p.resource)
+      .sort(),
+    [...RESOURCES].sort(),
+  )
+  assert.equal(new Set(state.ports.flatMap((p) => p.vertices)).size, 18)
+  for (const port of state.ports) {
+    const edge = graph.edges.get(port.id)
+    assert.deepEqual(port.vertices, [edge.a, edge.b])
+    const a = graph.vertices.get(edge.a)
+    const b = graph.vertices.get(edge.b)
+    assert.equal(a.hexes.filter((id) => b.hexes.includes(id)).length, 1)
+  }
+  assert.deepEqual(JSON.parse(JSON.stringify(state)).ports, state.ports)
+})
+
+test('port access requires an owned settlement or city, at either endpoint', () => {
+  const state = createGame()
+  const generic = state.ports.find((p) => p.resource === null)
+  const wood = state.ports.find((p) => p.resource === 'wood')
+  assert.deepEqual(availablePorts(state, 0), [])
+  state.roads[wood.id] = 0
+  assert.deepEqual(bankTradeRatios(state, 0, 'wood'), [4])
+  state.settlements[generic.vertices[0]] = { player: 0, type: 'settlement' }
+  state.settlements[wood.vertices[1]] = { player: 0, type: 'city' }
+  assert.deepEqual(bankTradeRatios(state, 0, 'wood'), [4, 3, 2])
+  assert.deepEqual(bankTradeRatios(state, 0, 'ore'), [4, 3])
+  assert.deepEqual(availablePorts(state, 1), [])
+  assert.equal(availablePorts(JSON.parse(JSON.stringify(state)), 0).length, 2)
+})
+
+test('bank selections validate port ratios, batches, ownership, supply, and turn gates', () => {
+  let state = { ...createGame(), phase: 'play', turnStep: 'build' }
+  state = fund(state, 0, { wood: 12, brick: 6 })
+  assert.equal(canBankTrade(state, 0, { wood: 2 }, { ore: 1 }), false)
+  assert.equal(canBankTrade(state, 0, { wood: 4 }, { ore: 1 }), true)
+  const generic = state.ports.find((p) => p.resource === null)
+  const wood = state.ports.find((p) => p.resource === 'wood')
+  state.settlements[generic.vertices[0]] = { player: 0, type: 'settlement' }
+  state.settlements[wood.vertices[1]] = { player: 0, type: 'city' }
+  assert.equal(canBankTrade(state, 0, { wood: 2 }, { ore: 1 }), true)
+  assert.equal(canBankTrade(state, 0, { brick: 3 }, { ore: 1 }), true)
+  assert.equal(canBankTrade(state, 0, { wood: 4 }, { ore: 1 }), true)
+  assert.equal(canBankTrade(state, 0, { wood: 4, brick: 3 }, { ore: 2, wheat: 1 }), true)
+  for (const [give, request] of [
+    [{ wood: 1 }, { ore: 1 }],
+    [{ wood: 2 }, { ore: 2 }],
+    [{ wood: 14 }, { ore: 7 }],
+    [{ wood: 2 }, { wood: 1 }],
+    [{ wood: -2 }, { ore: 1 }],
+    [{ wood: 2.5 }, { ore: 1 }],
+    [{ gold: 4 }, { ore: 1 }],
+    [{}, {}],
+  ]) {
+    assert.equal(canBankTrade(state, 0, give, request), false)
+    assert.throws(() => applyAction(state, { type: 'BANK_TRADE', give, request }))
+  }
+  assert.equal(canBankTrade(state, 1, { wood: 2 }, { ore: 1 }), false)
+  assert.equal(canBankTrade({ ...state, turnStep: 'roll' }, 0, { wood: 2 }, { ore: 1 }), false)
+  assert.equal(
+    canBankTrade({ ...state, bank: { ...state.bank, ore: 0 } }, 0, { wood: 2 }, { ore: 1 }),
+    false,
+  )
+  const next = applyAction(state, {
+    type: 'BANK_TRADE',
+    give: { wood: 4, brick: 3 },
+    request: { ore: 2, wheat: 1 },
+  })
+  assert.equal(next.players[0].resources.wood, 8)
+  assert.equal(next.players[0].resources.brick, 3)
+  assert.equal(next.players[0].resources.ore, 2)
+  assert.equal(next.players[0].resources.wheat, 1)
+  assert.equal(state.players[0].resources.wood, 12)
+  conservation(next)
 })
 
 test('ten building points ends the local game and disallows further actions', () => {

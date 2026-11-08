@@ -123,6 +123,32 @@ code {
   fill: #c62828;
 }
 
+.port-label line {
+  stroke: var(--text);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.board .port-label text {
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 700;
+  fill: var(--text-h);
+  stroke: var(--code-bg);
+  stroke-width: 4px;
+  paint-order: stroke;
+}
+
+.trade-ports {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--accent-border);
+  border-radius: 8px;
+  background: var(--accent-bg);
+  font-size: 13px;
+}
+
 html,
 body {
   scrollbar-width: none;
@@ -294,22 +320,10 @@ button.primary {
   font-size: 11px;
 }
 
-.bank-trade {
-  display: grid;
-  gap: 8px;
-  padding-block: 10px;
-  border-block: 1px solid var(--border);
-}
 h3 {
   margin: 0;
   font-size: 15px;
   color: var(--text-h);
-}
-.bank-trade label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
 }
 select,
 input {
@@ -589,8 +603,14 @@ input {
 }
 .trade-buttons {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
+}
+.trade-buttons button:disabled {
+  background: var(--code-bg);
+  border-color: var(--border);
+  color: var(--text);
 }
 .trade-popup {
   position: fixed;

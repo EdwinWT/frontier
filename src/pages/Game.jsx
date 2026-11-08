@@ -14,6 +14,9 @@ import {
   legalCityVertices,
   PLAYER_COLORS,
   canAcceptTrade,
+  availablePorts,
+  bankTradeRatios,
+  canBankTrade,
 } from '../game/engine.js'
 
 function reducer(state, action) {
@@ -58,10 +61,12 @@ function CardCounter({ label, value, max, onChange }) {
   )
 }
 
-function TradeMenu({ hand, player, onOffer, onClose }) {
+function TradeMenu({ state, hand, player, onOffer, onBankTrade, onClose }) {
   const dialog = useRef(null)
   const [give, setGive] = useState(emptySelection)
   const [request, setRequest] = useState(emptySelection)
+  const ports = availablePorts(state, player)
+  const bankValid = canBankTrade(state, player, give, request)
   useEffect(() => {
     dialog.current.showModal()
   }, [])
@@ -79,8 +84,28 @@ function TradeMenu({ hand, player, onOffer, onClose }) {
           if (valid) onOffer(give, request)
         }}
       >
-        <h2 id="trade-title">Player {player + 1}: offer a trade</h2>
-        <p>Choose cards to give and request. Any other player can accept.</p>
+        <h2 id="trade-title">Player {player + 1}: trade</h2>
+        <p>Choose cards to trade with other players or the bank.</p>
+        <section className="trade-ports" aria-label="Available ports">
+          <h3>Your ports</h3>
+          <p>
+            {ports.length
+              ? [
+                  ...new Set(
+                    ports.map((port) =>
+                      port.resource ? `${port.resource} 2:1` : 'Any resource 3:1',
+                    ),
+                  ),
+                ].join(' · ')
+              : 'No ports yet. Build a settlement at a marked coastal port to gain access.'}
+          </p>
+          <p>
+            Bank rates:{' '}
+            {RESOURCES.map((r) => `${r} ${Math.min(...bankTradeRatios(state, player, r))}:1`).join(
+              ' · ',
+            )}
+          </p>
+        </section>
         {[
           ['You give', give, setGive],
           ['You request', request, setRequest],
@@ -93,6 +118,7 @@ function TradeMenu({ hand, player, onOffer, onClose }) {
                   <img src={RESOURCE_IMAGES[r]} alt="" />
                   <span>{r}</span>
                   {side === 0 && <small>{hand[r]} available</small>}
+                  {side === 1 && <small>{state.bank[r]} in bank</small>}
                   <CardCounter
                     label={`${label}: ${r}`}
                     value={cards[r]}
@@ -104,13 +130,24 @@ function TradeMenu({ hand, player, onOffer, onClose }) {
             </div>
           </fieldset>
         ))}
-        <p>Select at least one card on each side, using different resources.</p>
+        <p>
+          Select different resources on each side. Bank trades require complete 4:1 bundles or an
+          available port rate, with enough cards in the bank.
+        </p>
         <div className="trade-buttons">
           <button type="button" onClick={onClose}>
             Cancel
           </button>
           <button className="primary" disabled={!valid}>
             Offer trade to all players
+          </button>
+          <button
+            type="button"
+            className="primary"
+            disabled={!bankValid}
+            onClick={() => onBankTrade(give, request)}
+          >
+            Trade with bank
           </button>
         </div>
       </form>
@@ -167,8 +204,6 @@ function DiscardSelection({ player, hand, required, dispatch }) {
 export default function Game() {
   const [state, dispatch] = useReducer(reducer, 4, createGame)
   const [buildMode, setBuildMode] = useState(null)
-  const [give, setGive] = useState('wood')
-  const [receive, setReceive] = useState('brick')
   const [viewOverride, setViewOverride] = useState(null)
   const [tradeMenu, setTradeMenu] = useState(false)
   const player = currentPlayerId(state)
@@ -235,6 +270,7 @@ export default function Game() {
         <div className="board-panel">
           <Board
             hexes={state.hexes}
+            ports={state.ports}
             graph={getGraph(state)}
             settlements={state.settlements}
             roads={state.roads}
@@ -328,42 +364,6 @@ export default function Game() {
               ))}
             </div>
           </section>
-          {building && (
-            <form
-              className="bank-trade"
-              onSubmit={(event) => {
-                event.preventDefault()
-                send({ type: 'BANK_TRADE', give, receive })
-              }}
-            >
-              <h3>Bank trade · 4:1</h3>
-              <label>
-                Give 4{' '}
-                <select value={give} onChange={(event) => setGive(event.target.value)}>
-                  {RESOURCES.map((r) => (
-                    <option key={r}>{r}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Get 1{' '}
-                <select value={receive} onChange={(event) => setReceive(event.target.value)}>
-                  {RESOURCES.map((r) => (
-                    <option key={r}>{r}</option>
-                  ))}
-                </select>
-              </label>
-              <button
-                disabled={
-                  give === receive ||
-                  state.players[player].resources[give] < 4 ||
-                  state.bank[receive] < 1
-                }
-              >
-                Trade with bank
-              </button>
-            </form>
-          )}
           {ownTurn && state.turnStep === 'steal' && state.phase === 'play' && (
             <div className="victims">
               <p>Steal one random card from:</p>
@@ -413,8 +413,8 @@ export default function Game() {
       </section>
       <p className="game-scope">
         Local pass-and-play: the hotbar follows the current turn. Use the debug menu to view another
-        hand and accept trades. First to 10 building points wins. Ports, development cards, longest
-        road, largest army, and online play are future additions.
+        hand and accept trades. First to 10 building points wins. Development cards, longest road,
+        largest army, and online play are future additions.
       </p>
       <section
         className="hand-hotbar"
@@ -475,10 +475,12 @@ export default function Game() {
       </section>
       {tradeMenu && building && (
         <TradeMenu
+          state={state}
           hand={hand}
           player={viewer}
           onClose={() => setTradeMenu(false)}
           onOffer={(give, request) => send({ type: 'OFFER_TRADE', player: viewer, give, request })}
+          onBankTrade={(give, request) => send({ type: 'BANK_TRADE', give, request })}
         />
       )}
       {state.tradeOffer && (
