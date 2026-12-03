@@ -112,7 +112,7 @@ code {
   display: block;
   margin: 0 auto;
   width: 100%;
-  height: auto;
+  height: 100%;
 }
 
 .board text {
@@ -207,10 +207,28 @@ body::-webkit-scrollbar {
 #root:has(> .game) {
   width: 100%;
   border-inline: 0;
+  height: 100dvh;
+  min-height: 0;
+}
+
+#root:has(> .game) > a {
+  flex: none;
+}
+
+#root:has(> .game) > a h1 {
+  font-size: 24px;
+  line-height: 1.2;
+  margin: 8px 0;
 }
 
 .game {
-  padding: 0 24px 32px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(340px, 32vw, 460px);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+  padding: 0 16px 12px;
   text-align: left;
 }
 .game-heading,
@@ -235,13 +253,19 @@ body::-webkit-scrollbar {
   min-height: 1.5em;
   margin: 16px 0;
 }
-.game-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 270px;
-  gap: 20px;
-  align-items: start;
+.game-sidebar {
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 4px 8px 12px;
+}
+
+.game-sidebar > * + * {
+  margin-top: 12px;
 }
 .board-panel {
+  min-height: 0;
   background: var(--code-bg);
   border: 1px solid var(--border);
   border-radius: 16px;
@@ -250,7 +274,7 @@ body::-webkit-scrollbar {
 .board-help {
   font-size: 13px;
   text-align: center;
-  padding: 0 12px 12px;
+  padding-inline: 4px;
 }
 .turn-panel {
   display: flex;
@@ -503,27 +527,13 @@ input {
 
 @media (max-width: 760px) {
   .game {
-    padding-inline: 12px;
-  }
-  .game-layout {
-    grid-template-columns: 1fr;
-  }
-  .players {
-    grid-template-columns: 1fr;
-  }
-  .game-heading {
-    align-items: flex-start;
-  }
-  .game-heading > button {
-    flex-shrink: 0;
-    font-size: 13px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 45%) minmax(0, 1fr);
+    gap: 8px;
+    padding-inline: 8px;
   }
 }
 
-/* Keep the viewed hand visible while the board scrolls. */
-.game {
-  padding-bottom: 290px;
-}
 .debug-view {
   display: flex;
   flex-wrap: wrap;
@@ -533,20 +543,13 @@ input {
   font-size: 13px;
 }
 .hand-hotbar {
-  position: fixed;
-  z-index: 20;
-  bottom: 0;
-  inset-inline: 0;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: space-around;
-  gap: 16px;
-  padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
+  display: grid;
+  gap: 12px;
+  padding: 12px 8px;
   background: var(--bg);
   border: 1px solid var(--border);
   border-top: 4px solid var(--player-color);
-  box-shadow: 0 -4px 20px #0002;
+  border-radius: 12px;
 }
 
 .hotbar-stats {
@@ -566,23 +569,15 @@ input {
   flex-shrink: 0;
 }
 .hand-hotbar .resource-hand {
-  flex: 1;
-  max-width: 450px;
   margin: 0;
 }
 
 .trade-menu {
-  width: min(560px, calc(100vw - 48px));
-  max-height: 80svh;
-  overflow: auto;
-  padding: 24px;
+  padding: 12px 6px;
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--bg);
   color: var(--text);
-}
-.trade-menu::backdrop {
-  background: #0008;
 }
 .trade-menu form {
   display: grid;
@@ -592,6 +587,8 @@ input {
   min-width: 0;
   border: 1px solid var(--border);
   border-radius: 8px;
+  margin-inline: 0;
+  padding: 8px 4px;
 }
 .trade-inputs {
   display: grid;
@@ -616,14 +613,6 @@ input {
   color: var(--text);
 }
 .trade-popup {
-  position: fixed;
-  right: 24px;
-  bottom: calc(260px + env(safe-area-inset-bottom));
-  z-index: 21;
-  box-sizing: border-box;
-  width: min(340px, calc(100vw - 24px));
-  max-height: calc(100svh - 285px);
-  overflow: auto;
   padding: 16px;
   display: grid;
   gap: 8px;
@@ -634,68 +623,15 @@ input {
   font-size: 13px;
 }
 
-@media (max-width: 760px) {
-  .trade-popup {
-    right: 12px;
-  }
+.game-sidebar .card-counter {
+  gap: 2px;
 }
 
-@media (min-width: 601px) and (max-width: 900px) {
-  .hand-hotbar {
-    gap: 10px;
-    padding-inline: 12px;
-  }
-  .hand-hotbar:has(.discard-form) {
-    flex-wrap: wrap;
-  }
-  .hand-hotbar .discard-form {
-    order: 3;
-    flex-basis: 100%;
-  }
+.game-sidebar .card-counter button {
+  width: 18px;
 }
 
-@media (max-width: 600px) {
-  .hand-hotbar {
-    flex-wrap: wrap;
-    gap: 8px;
-    padding-inline: 12px;
-  }
-  .game {
-    padding-bottom: 410px;
-  }
-  .hand-hotbar {
-    max-height: 65svh;
-    overflow-y: auto;
-  }
-  .hotbar-stats {
-    flex: 1;
-  }
-  .hand-hotbar .discard-form {
-    order: 3;
-    flex-basis: 100%;
-  }
-  .hand-hotbar .resource-hand {
-    order: 3;
-    flex-basis: 100%;
-    max-width: none;
-  }
-  .hand-hotbar .resource img {
-    width: 28px;
-    height: 36px;
-  }
-  .trade-inputs {
-    gap: 4px;
-  }
-  .trade-menu {
-    padding: 12px;
-  }
-  .trade-menu fieldset {
-    padding: 8px 4px;
-  }
-  .card-counter {
-    gap: 2px;
-  }
-  .card-counter button {
-    width: 24px;
-  }
+.game-sidebar .trade-inputs,
+.game-sidebar .discard-inputs {
+  gap: 2px;
 }
