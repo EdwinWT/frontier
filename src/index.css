@@ -111,7 +111,8 @@ code {
 .board {
   display: block;
   margin: 0 auto;
-  width: min(90vw, 700px);
+  width: 100%;
+  height: auto;
 }
 
 .board text {
@@ -203,6 +204,11 @@ body::-webkit-scrollbar {
   text-shadow: 0 0 3px #000;
 }
 /* Gameplay layout: board, turn controls, and shared local hands. */
+#root:has(> .game) {
+  width: 100%;
+  border-inline: 0;
+}
+
 .game {
   padding: 0 24px 32px;
   text-align: left;
@@ -240,10 +246,6 @@ body::-webkit-scrollbar {
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 8px;
-}
-.board {
-  width: 100%;
-  max-width: 700px;
 }
 .board-help {
   font-size: 13px;
@@ -534,10 +536,8 @@ input {
   position: fixed;
   z-index: 20;
   bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
+  inset-inline: 0;
   box-sizing: border-box;
-  width: min(100%, 1126px);
   display: flex;
   align-items: center;
   justify-content: space-around;
@@ -617,7 +617,7 @@ input {
 }
 .trade-popup {
   position: fixed;
-  right: max(12px, calc((100vw - 1100px) / 2));
+  right: 24px;
   bottom: calc(260px + env(safe-area-inset-bottom));
   z-index: 21;
   box-sizing: border-box;
@@ -632,6 +632,12 @@ input {
   background: var(--bg);
   box-shadow: var(--shadow);
   font-size: 13px;
+}
+
+@media (max-width: 760px) {
+  .trade-popup {
+    right: 12px;
+  }
 }
 
 @media (min-width: 601px) and (max-width: 900px) {
