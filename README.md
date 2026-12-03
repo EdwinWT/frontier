@@ -25,7 +25,7 @@ No backend, account, API key, or environment variables are required. Game state 
 - Dice-based resource production for every eligible player.
 - Roads, settlements, and city upgrades with resource costs, placement rules, and piece limits.
 - Finite bank starting with 19 cards of each resource.
-- Bank trades at a 4:1 exchange rate.
+- Bank trades at 4:1, generic ports at 3:1, and resource-specific ports at 2:1.
 - Player-to-player trade offers with multiple resource types and quantities.
 - Seven-roll discards, robber movement, and random card stealing.
 - Victory when the current player reaches ten points from buildings.
@@ -60,7 +60,9 @@ The hotbar switches to each player who needs to discard. Use the small **−** a
 
 ### Trading
 
-**Bank trades:** During the build/trade portion of your turn, use the sidebar to exchange four identical resource cards for one card of another resource. The bank must have the requested card available.
+**Bank trades and ports:** During the build/trade portion of your turn, open **Offer trade** in the hotbar and select cards to give and request. The **Trade with bank** button beside **Offer trade to all players** enables when your selection matches a valid exchange and the bank has enough cards. The default rate is four identical cards for one card of another resource. You can exchange multiple complete bundles, including bundles of different resources.
+
+Nine ports (four generic 3:1 ports and one 2:1 port for each resource) are marked with plain text along the coast, with lines pointing to their two adjacent building spots. A settlement or city at either spot grants access: generic **Any 3:1** ports exchange three identical cards for any other resource, while resource-specific **2:1** ports exchange two cards of the named resource for any other resource. Roads alone do not grant access. The trading menu lists your available ports and best rate for each resource. Port placement is fixed for the current board layout.
 
 **Player trades:** Select **Offer trade** in the hotbar. Use the **−** and **+** buttons to choose what you give and request. Each side must contain at least one card, and a resource cannot appear on both sides of the offer.
 
@@ -75,7 +77,7 @@ The first player to reach ten building points on their turn wins. Settlements co
 | Area              | Purpose                                                                                                |
 | ----------------- | ------------------------------------------------------------------------------------------------------ |
 | Board             | Tiles, number tokens, pieces, robber, and highlighted legal targets                                    |
-| Sidebar           | Dice, build actions and costs, bank resource supply, bank trades, and robbery victims                  |
+| Sidebar           | Dice, build actions and costs, bank resource supply, and robbery victims                               |
 | Bottom hotbar     | Viewed player's resources, points, remaining pieces, trade and end-turn buttons, and discard selection |
 | Player cards      | All players' scores and placed-piece counts                                                            |
 | Debug player view | Switches the viewed hand without changing whose turn it is; also enables local trade responses         |
@@ -147,7 +149,6 @@ The prototype does not yet include:
 - Online multiplayer, lobbies, accounts, or reconnect support.
 - Persistent saves, loading games, or game replays.
 - Rush mode or configurable game modes.
-- Ports and their trade ratios.
 - Development cards, longest road, or largest army.
 - A player-count selector; the UI starts four-player games, although the engine supports two to four players.
 

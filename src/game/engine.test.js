@@ -14,6 +14,8 @@ import {
   availablePorts,
   bankTradeRatios,
   canBankTrade,
+  canOfferTrade,
+  canAcceptTrade,
 } from './engine.js'
 
 function setup() {
@@ -302,7 +304,7 @@ test('bank trade exchanges 4:1, rejects missing funds/supply, and preserves cons
   assert.throws(() => applyAction(state, { type: 'BANK_TRADE', give: 'wood', receive: 'ore' }))
 })
 
-test('ports occupy nine separated coastal edges and survive JSON serialization', () => {
+test('ports occupy nine specified coastal locations with four generic ports and survive JSON serialization', () => {
   const state = createGame()
   const graph = getGraph(state)
   assert.equal(state.ports.length, 9)
@@ -315,6 +317,19 @@ test('ports occupy nine separated coastal edges and survive JSON serialization',
     [...RESOURCES].sort(),
   )
   assert.equal(new Set(state.ports.flatMap((p) => p.vertices)).size, 18)
+  const ordered = [...state.hexes].sort((a, b) => a.r - b.r || a.q - b.q)
+  assert.deepEqual(
+    state.ports.map((port) =>
+      [
+        ...new Set(
+          port.vertices.flatMap((id) =>
+            graph.vertices.get(id).hexes.map((hex) => ordered.findIndex((h) => h.id === hex) + 1),
+          ),
+        ),
+      ].sort((a, b) => a - b),
+    ),
+    [[1], [4, 8], [8, 13], [17], [18, 19], [16, 19], [12], [3, 7], [2, 3]],
+  )
   for (const port of state.ports) {
     const edge = graph.edges.get(port.id)
     assert.deepEqual(port.vertices, [edge.a, edge.b])
@@ -322,7 +337,42 @@ test('ports occupy nine separated coastal edges and survive JSON serialization',
     const b = graph.vertices.get(edge.b)
     assert.equal(a.hexes.filter((id) => b.hexes.includes(id)).length, 1)
   }
+  // These three ports use the other coastal edge at the same two-hex junction.
+  for (const [index, tile] of [
+    [2, 13],
+    [5, 16],
+    [7, 7],
+    [8, 2],
+  ]) {
+    const port = state.ports[index]
+    const [a, b] = port.vertices.map((id) => graph.vertices.get(id))
+    assert.deepEqual(
+      a.hexes.filter((id) => b.hexes.includes(id)),
+      [ordered[tile - 1].id],
+    )
+  }
+  // Label backgrounds fit within the board viewBox, including their full padding.
+  for (const port of state.ports) {
+    const length = Math.hypot(port.x, port.y)
+    assert.ok(Math.abs(port.x + (port.x / length) * 44) + 40 < 310)
+    assert.ok(Math.abs(port.y + (port.y / length) * 44) + 15 < 265)
+  }
   assert.deepEqual(JSON.parse(JSON.stringify(state)).ports, state.ports)
+})
+
+test('players can offer resources nobody else holds, even when the bank has none', () => {
+  let state = { ...createGame(), phase: 'play', turnStep: 'build' }
+  state = fund(state, 0, { wood: 1, ore: 19 })
+  const give = { wood: 1 }
+  const request = { ore: 1 }
+  assert.equal(state.bank.ore, 0)
+  assert.equal(canOfferTrade(state, 0, give, request), true)
+  assert.equal(canBankTrade(state, 0, give, request), false)
+  const next = applyAction(state, { type: 'OFFER_TRADE', player: 0, give, request })
+  for (const player of [1, 2, 3]) assert.equal(canAcceptTrade(next, player), false)
+  assert.equal(canOfferTrade(state, 0, { brick: 1 }, request), false)
+  assert.equal(canOfferTrade(state, 0, give, {}), false)
+  assert.equal(canOfferTrade(state, 1, give, request), false)
 })
 
 test('port access requires an owned settlement or city, at either endpoint', () => {

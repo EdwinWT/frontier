@@ -117,6 +117,20 @@ export function canBankTrade(state, player, give, request) {
   }
   return totals.has(requested)
 }
+// Offers depend only on the offering player's hand, never on opponents or the bank.
+export function canOfferTrade(state, player, give, request) {
+  if (!canBuild(state) || player !== state.turn || !state.players[player]) return false
+  try {
+    const offered = tradeCards(give)
+    const requested = tradeCards(request)
+    return RESOURCES.every(
+      (r) => offered[r] <= state.players[player].resources[r] && !(offered[r] && requested[r]),
+    )
+  } catch {
+    return false
+  }
+}
+
 export function canAcceptTrade(state, player) {
   const offer = state.tradeOffer
   return Boolean(
@@ -430,14 +444,10 @@ export function applyAction(state, action) {
       }
     }
     case 'OFFER_TRADE': {
-      if (!canBuild(state) || action.player !== player)
-        throw new Error('Only the current player may offer a trade during the build step')
+      if (!canOfferTrade(state, action.player, action.give, action.request))
+        throw new Error('Offer cards you own and request different resources during the build step')
       const give = tradeCards(action.give)
       const request = tradeCards(action.request)
-      if (RESOURCES.some((r) => give[r] > state.players[player].resources[r]))
-        throw new Error('You do not have the offered resources')
-      if (RESOURCES.some((r) => give[r] && request[r]))
-        throw new Error('Choose different resources to give and request')
       return {
         ...state,
         tradeOffer: { player, give, request },

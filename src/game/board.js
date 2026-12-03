@@ -40,30 +40,37 @@ export function buildGraph(hexes) {
   return { vertices, edges }
 }
 
-// Nine separated coastal edges: four generic ports and one for each resource.
+// Hex numbers run left to right within rows, from the top row to the bottom.
 export function createPorts(hexes) {
+  const ordered = [...hexes].sort((a, b) => a.r - b.r || a.q - b.q)
   const { vertices, edges } = buildGraph(hexes)
-  const coast = [...edges.values()].filter((edge) => {
+  const locations = [[1], [4, 8], [13, 8], [17], [18, 19], [16, 19], [12], [7, 3], [2, 3]]
+  const resources = [null, 'wood', null, 'brick', 'sheep', null, 'wheat', 'ore', null]
+  return locations.map((tiles, index) => {
+    const ids = tiles.map((number) => ordered[number - 1].id)
+    // For a pair, use the first tile's coastal edge at the shared junction.
+    const edge = [...edges.values()].find((candidate) => {
+      const a = vertices.get(candidate.a)
+      const b = vertices.get(candidate.b)
+      const shared = a.hexes.filter((id) => b.hexes.includes(id))
+      const touching = new Set([...a.hexes, ...b.hexes])
+      return (
+        shared.length === 1 &&
+        shared[0] === ids[0] &&
+        touching.size === ids.length &&
+        ids.every((id) => touching.has(id))
+      )
+    })
     const a = vertices.get(edge.a)
     const b = vertices.get(edge.b)
-    return a.hexes.filter((id) => b.hexes.includes(id)).length === 1
+    return {
+      id: edge.id,
+      vertices: [edge.a, edge.b],
+      resource: resources[index],
+      x: (a.x + b.x) / 2,
+      y: (a.y + b.y) / 2,
+    }
   })
-  const midpoint = (edge) => {
-    const a = vertices.get(edge.a)
-    const b = vertices.get(edge.b)
-    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
-  }
-  coast.sort((a, b) => {
-    const p = midpoint(a)
-    const q = midpoint(b)
-    return Math.atan2(p.y, p.x) - Math.atan2(q.y, q.x)
-  })
-  return [null, 'wood', null, 'brick', 'sheep', null, 'wheat', null, 'ore'].map(
-    (resource, index) => {
-      const edge = coast[Math.floor((index * coast.length) / 9)]
-      return { id: edge.id, vertices: [edge.a, edge.b], resource, ...midpoint(edge) }
-    },
-  )
 }
 
 //shuffle given array using fisher-yates alg

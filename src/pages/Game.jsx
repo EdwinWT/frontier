@@ -14,6 +14,7 @@ import {
   legalCityVertices,
   PLAYER_COLORS,
   canAcceptTrade,
+  canOfferTrade,
   availablePorts,
   bankTradeRatios,
   canBankTrade,
@@ -70,12 +71,7 @@ function TradeMenu({ state, hand, player, onOffer, onBankTrade, onClose }) {
   useEffect(() => {
     dialog.current.showModal()
   }, [])
-  const valid =
-    [give, request].every(
-      (cards) =>
-        RESOURCES.some((r) => cards[r] > 0) &&
-        RESOURCES.every((r) => Number.isSafeInteger(cards[r]) && cards[r] >= 0),
-    ) && RESOURCES.every((r) => give[r] <= hand[r] && !(give[r] && request[r]))
+  const valid = canOfferTrade(state, player, give, request)
   return (
     <dialog ref={dialog} className="trade-menu" aria-labelledby="trade-title" onCancel={onClose}>
       <form
@@ -85,7 +81,10 @@ function TradeMenu({ state, hand, player, onOffer, onBankTrade, onClose }) {
         }}
       >
         <h2 id="trade-title">Player {player + 1}: trade</h2>
-        <p>Choose cards to trade with other players or the bank.</p>
+        <p>
+          Choose cards to trade with other players or the bank. You can offer a player trade
+          regardless of what other players hold.
+        </p>
         <section className="trade-ports" aria-label="Available ports">
           <h3>Your ports</h3>
           <p>

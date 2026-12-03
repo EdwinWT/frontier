@@ -129,14 +129,17 @@ code {
   stroke-dasharray: 3 3;
 }
 
+.port-label rect {
+  fill: var(--bg);
+  stroke: var(--text);
+  stroke-width: 1;
+}
+
 .board .port-label text {
   font-family: var(--sans);
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 700;
   fill: var(--text-h);
-  stroke: var(--code-bg);
-  stroke-width: 4px;
-  paint-order: stroke;
 }
 
 .trade-ports {
