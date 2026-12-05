@@ -40,6 +40,39 @@ export function buildGraph(hexes) {
   return { vertices, edges }
 }
 
+// Hex numbers run left to right within rows, from the top row to the bottom.
+export function createPorts(hexes) {
+  const ordered = [...hexes].sort((a, b) => a.r - b.r || a.q - b.q)
+  const { vertices, edges } = buildGraph(hexes)
+  const locations = [[1], [4, 8], [13, 8], [17], [18, 19], [16, 19], [12], [7, 3], [2, 3]]
+  const resources = [null, 'wood', null, 'brick', 'sheep', null, 'wheat', 'ore', null]
+  return locations.map((tiles, index) => {
+    const ids = tiles.map((number) => ordered[number - 1].id)
+    // For a pair, use the first tile's coastal edge at the shared junction.
+    const edge = [...edges.values()].find((candidate) => {
+      const a = vertices.get(candidate.a)
+      const b = vertices.get(candidate.b)
+      const shared = a.hexes.filter((id) => b.hexes.includes(id))
+      const touching = new Set([...a.hexes, ...b.hexes])
+      return (
+        shared.length === 1 &&
+        shared[0] === ids[0] &&
+        touching.size === ids.length &&
+        ids.every((id) => touching.has(id))
+      )
+    })
+    const a = vertices.get(edge.a)
+    const b = vertices.get(edge.b)
+    return {
+      id: edge.id,
+      vertices: [edge.a, edge.b],
+      resource: resources[index],
+      x: (a.x + b.x) / 2,
+      y: (a.y + b.y) / 2,
+    }
+  })
+}
+
 //shuffle given array using fisher-yates alg
 function shuffle(arr) {
   const a = [...arr]

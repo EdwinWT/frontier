@@ -1,4 +1,4 @@
-import { createBoard, buildGraph } from './board.js'
+import { createBoard, buildGraph, createPorts } from './board.js'
 
 export const PLAYER_COLORS = ['#d32f2f', '#1976d2', '#ef8f00', '#298647']
 export const RESOURCES = ['wood', 'brick', 'sheep', 'wheat', 'ore']
@@ -22,6 +22,7 @@ export function createGame(playerCount = 4) {
   const hexes = createBoard()
   return {
     hexes,
+    ports: createPorts(hexes),
     players: Array.from({ length: playerCount }, (_, id) => ({ id, resources: emptyHand() })),
     bank: Object.fromEntries(RESOURCES.map((r) => [r, 19])),
     settlements: {},
@@ -60,6 +61,76 @@ export function canAfford(state, type) {
   return Object.entries(COSTS[type]).every(([r, n]) => hand[r] >= n)
 }
 const canBuild = (state) => state.phase === 'play' && state.turnStep === 'build'
+
+export function availablePorts(state, player) {
+  return (state.ports ?? []).filter((port) =>
+    port.vertices.some((vertex) => state.settlements[vertex]?.player === player),
+  )
+}
+
+export function bankTradeRatios(state, player, resource) {
+  const ports = availablePorts(state, player)
+  return [
+    4,
+    ...(ports.some((port) => port.resource === null) ? [3] : []),
+    ...(ports.some((port) => port.resource === resource) ? [2] : []),
+  ]
+}
+
+// Count complete exchange bundles; the same validation powers the menu and engine.
+export function canBankTrade(state, player, give, request) {
+  if (!canBuild(state) || player !== state.turn || !state.players[player]) return false
+  if (
+    !give ||
+    !request ||
+    [give, request].some(
+      (cards) =>
+        Object.keys(cards).some((r) => !RESOURCES.includes(r)) ||
+        RESOURCES.some((r) => !Number.isSafeInteger(cards[r] ?? 0) || (cards[r] ?? 0) < 0),
+    )
+  )
+    return false
+  if (
+    RESOURCES.some(
+      (r) =>
+        (give[r] ?? 0) > state.players[player].resources[r] ||
+        (request[r] ?? 0) > state.bank[r] ||
+        (give[r] && request[r]),
+    )
+  )
+    return false
+  const requested = RESOURCES.reduce((sum, r) => sum + (request[r] ?? 0), 0)
+  if (!requested) return false
+  let totals = new Set([0])
+  for (const resource of RESOURCES) {
+    const count = give[resource] ?? 0
+    const bundles = Array.from({ length: count + 1 }, () => new Set())
+    bundles[0].add(0)
+    for (let cards = 1; cards <= count; cards++) {
+      for (const ratio of bankTradeRatios(state, player, resource)) {
+        if (cards >= ratio) {
+          for (const units of bundles[cards - ratio]) bundles[cards].add(units + 1)
+        }
+      }
+    }
+    totals = new Set([...totals].flatMap((total) => [...bundles[count]].map((n) => total + n)))
+  }
+  return totals.has(requested)
+}
+// Offers depend only on the offering player's hand, never on opponents or the bank.
+export function canOfferTrade(state, player, give, request) {
+  if (!canBuild(state) || player !== state.turn || !state.players[player]) return false
+  try {
+    const offered = tradeCards(give)
+    const requested = tradeCards(request)
+    return RESOURCES.every(
+      (r) => offered[r] <= state.players[player].resources[r] && !(offered[r] && requested[r]),
+    )
+  } catch {
+    return false
+  }
+}
+
 export function canAcceptTrade(state, player) {
   const offer = state.tradeOffer
   return Boolean(
@@ -358,27 +429,25 @@ export function applyAction(state, action) {
       }
     }
     case 'BANK_TRADE': {
-      if (
-        !canBuild(state) ||
-        !RESOURCES.includes(action.give) ||
-        !RESOURCES.includes(action.receive) ||
-        action.give === action.receive
-      )
-        throw new Error('Choose two different resources during the build step')
+      // Retain the original single-resource action shape for existing callers.
+      const give = typeof action.give === 'string' ? { [action.give]: 4 } : action.give
+      const request = action.request ?? { [action.receive]: 1 }
+      if (!canBankTrade(state, player, give, request))
+        throw new Error('Select a valid bank or port exchange with available resources')
       return {
-        ...exchange(state, player, { [action.give]: -4, [action.receive]: 1 }),
-        notice: 'Traded 4 cards for 1 with the bank.',
+        ...exchange(
+          state,
+          player,
+          Object.fromEntries(RESOURCES.map((r) => [r, (request[r] ?? 0) - (give[r] ?? 0)])),
+        ),
+        notice: 'Traded selected cards with the bank.',
       }
     }
     case 'OFFER_TRADE': {
-      if (!canBuild(state) || action.player !== player)
-        throw new Error('Only the current player may offer a trade during the build step')
+      if (!canOfferTrade(state, action.player, action.give, action.request))
+        throw new Error('Offer cards you own and request different resources during the build step')
       const give = tradeCards(action.give)
       const request = tradeCards(action.request)
-      if (RESOURCES.some((r) => give[r] > state.players[player].resources[r]))
-        throw new Error('You do not have the offered resources')
-      if (RESOURCES.some((r) => give[r] && request[r]))
-        throw new Error('Choose different resources to give and request')
       return {
         ...state,
         tradeOffer: { player, give, request },

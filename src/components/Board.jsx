@@ -28,6 +28,7 @@ function targetProps(label, activate) {
 
 export default function Board({
   hexes,
+  ports = [],
   graph,
   settlements,
   roads,
@@ -49,7 +50,7 @@ export default function Board({
   }
   return (
     <svg
-      viewBox="-245 -220 490 440"
+      viewBox="-310 -265 620 530"
       className="board"
       role="group"
       aria-label="Game board. Highlighted spots are legal moves."
@@ -105,6 +106,23 @@ export default function Board({
                 pointerEvents="none"
               />
             )}
+          </g>
+        )
+      })}
+      {ports.map((port) => {
+        const length = Math.hypot(port.x, port.y)
+        const x = port.x + (port.x / length) * 44
+        const y = port.y + (port.y / length) * 44
+        return (
+          <g key={port.id} className="port-label" pointerEvents="none">
+            {port.vertices.map((id) => {
+              const vertex = vertices.get(id)
+              return <line key={id} x1={vertex.x} y1={vertex.y} x2={x} y2={y} />
+            })}
+            <rect x={x - 40} y={y - 15} width="80" height="30" rx="6" />
+            <text x={x} y={y} textAnchor="middle" dominantBaseline="central">
+              {port.resource ? `${port.resource} 2:1` : 'Any 3:1'}
+            </text>
           </g>
         )
       })}
